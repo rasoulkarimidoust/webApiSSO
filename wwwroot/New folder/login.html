@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ورود به سیستم - SSO</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="login-box">
+            <h2>ورود به حساب کاربری</h2>
+            
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="mobileNumber">شماره موبایل</label>
+                    <input type="tel" id="mobileNumber" name="mobileNumber" 
+                           placeholder="09123456789" required pattern="09[0-9]{9}">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">رمز عبور</label>
+                    <input type="password" id="password" name="password" 
+                           placeholder="******" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>کد امنیتی</label>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <img id="captchaImg" src="/api/auth/captcha" alt="کد امنیتی"
+                             style="border: 1px solid #ddd; border-radius: 5px; height: 50px;" />
+                        <button type="button" id="refreshCaptcha" style="padding: 5px 10px; cursor: pointer;">
+                            🔄 تازه کردن
+                        </button>
+                    </div>
+                    <input type="text" id="captchaCode" name="captchaCode"
+                           required placeholder="کد داخل تصویر را وارد کنید"
+                           style="margin-top: 10px; width: 100%;" />
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="rememberMe"> مرا به خاطر بسپار
+                    </label>
+                </div>
+                
+                <button type="submit" class="btn-submit">ورود</button>
+            </form>
+            
+            <div class="links">
+                <a href="/register.html" id="registerLink">ثبت نام جدید</a>
+            </div>
+            
+            <div id="message" class="message"></div>
+        </div>
+    </div>
+    
+    <script>
+        // دریافت پارامترهای URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const returnUrl = urlParams.get('returnUrl') || '/';
+        const appId = urlParams.get('appId') || '';
+        
+        // ذخیره returnUrl در localStorage
+        if (returnUrl) {
+            localStorage.setItem('sso_return_url', returnUrl);
+        }
+        
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const mobileNumber = document.getElementById('mobileNumber').value;
+            const password = document.getElementById('password').value;
+            const rememberMe = document.getElementById('rememberMe').checked;
+            
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = 'message';
+            messageDiv.style.display = 'block';
+            
+            try {
+                const captchaCode = document.getElementById('captchaCode').value;
+
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Captcha-Code': captchaCode  // اضافه کردن هدر
+                    },
+                    body: JSON.stringify({
+                        mobileNumber: mobileNumber,
+                        password: password,
+                        rememberMe: rememberMe,
+                        returnUrl: returnUrl
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    messageDiv.className = 'message success';
+                    messageDiv.textContent = data.message;
+                    
+                    // هدایت به سایت اصلی
+                    setTimeout(() => {
+                        if (data.returnUrl && data.returnUrl !== '/') {
+                            window.location.href = data.returnUrl;
+                        } else {
+                            window.location.href = '/';
+                        }
+                    }, 1000);
+                } else {
+                    messageDiv.className = 'message error';
+                    messageDiv.textContent = data.message || 'خطا در ورود به سیستم';
+                }
+            } catch (error) {
+                messageDiv.className = 'message error';
+                messageDiv.textContent = 'خطا در ارتباط با سرور';
+            }
+        });
+        
+        // بررسی خودکار احراز هویت قبلی
+        async function checkExistingAuth() {
+            try {
+                const response = await fetch('/api/auth/check');
+                const data = await response.json();
+                
+                if (data.isAuthenticated && returnUrl && returnUrl !== '/') {
+                    // اگر قبلاً وارد شده بود، مستقیماً به سایت مرجع برگردد
+                    window.location.href = returnUrl;
+                }
+            } catch (error) {
+                console.log('کاربر وارد نشده است');
+            }
+        }
+        
+        checkExistingAuth();
+        // در بخش scriptهای login.html
+        document.getElementById('refreshCaptcha').addEventListener('click', function () {
+            const img = document.getElementById('captchaImg');
+            img.src = '/api/auth/captcha?_=' + new Date().getTime();
+        });
+    </script>
+</body>
+</html>

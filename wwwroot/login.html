@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سیستم احراز هویت - SSO</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        /* استایل‌های اضافی برای حالت‌های مختلف */
+        .step-container {
+            transition: all 0.3s ease;
+        }
+        
+        .step-hidden {
+            display: none;
+        }
+        
+        .verification-code-wrapper {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .verification-code {
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 8px;
+            color: #2c7da0;
+            font-family: monospace;
+            margin: 10px 0;
+        }
+        
+        .info-message {
+            background-color: #e3f2fd;
+            border-right: 4px solid #2196f3;
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 5px;
+            font-size: 14px;
+            color: #1565c0;
+        }
+        
+        .resend-code {
+            margin-top: 15px;
+            text-align: center;
+        }
+        
+        .resend-code button {
+            background: none;
+            border: none;
+            color: #2c7da0;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: underline;
+        }
+        
+        .resend-code button:hover {
+            color: #1a5a7a;
+        }
+        
+        .timer-text {
+            color: #666;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+        
+        .password-requirements {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .back-to-login {
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+        
+        .back-to-login a {
+            color: #2c7da0;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        
+        .back-to-login a:hover {
+            text-decoration: underline;
+        }
+
+        .captcha-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .refresh-captcha-btn {
+            padding: 5px 10px;
+            cursor: pointer;
+            background: none;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 18px;
+        }
+
+        .refresh-captcha-btn:hover {
+            background-color: #f0f0f0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="login-box">
+            <!-- عنوان داینامیک -->
+            <h2 id="pageTitle">ورود به حساب کاربری</h2>
+            
+            <!-- ==================== بخش ورود ==================== -->
+            <div id="loginSection" class="step-container">
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="loginMobile">شماره موبایل</label>
+                        <input type="tel" id="loginMobile" name="loginMobile" 
+                               placeholder="09123456789" required pattern="09[0-9]{9}">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="loginPassword">رمز عبور</label>
+                        <input type="password" id="loginPassword" name="loginPassword" 
+                               placeholder="******" required minlength="6">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>کد امنیتی</label>
+                        <div class="captcha-wrapper">
+                            <img id="captchaImg" src="/api/auth/captcha" alt="کد امنیتی"
+                                 style="border: 1px solid #ddd; border-radius: 5px; height: 50px;" />
+                            <button type="button" id="refreshCaptcha" class="refresh-captcha-btn">🔄</button>
+                        </div>
+                        <input type="text" id="captchaCode" name="captchaCode"
+                               required placeholder="کد داخل تصویر را وارد کنید"
+                               style="margin-top: 10px; width: 100%;" />
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="rememberMe"> مرا به خاطر بسپار
+                        </label>
+                    </div>
+                    
+                    <button type="submit" class="btn-submit">ورود</button>
+                </form>
+                
+                <div class="links">
+                    <a href="#" id="showRegisterLink">ثبت نام جدید</a>
+                    <span style="margin: 0 10px;">|</span>
+                    <a href="#" id="showForgotLink">رمز خود را فراموش کرده‌ام</a>
+                </div>
+            </div>
+            
+            <!-- ==================== بخش ثبت نام ==================== -->
+            <div id="registerSection" class="step-container step-hidden">
+                <form id="registerForm">
+                    <div class="form-group">
+                        <label for="fullName">نام کامل</label>
+                        <input type="text" id="fullName" name="fullName" 
+                               placeholder="علی محمدی" required minlength="3">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="registerMobile">شماره موبایل</label>
+                        <input type="tel" id="registerMobile" name="registerMobile" 
+                               placeholder="09123456789" required pattern="09[0-9]{9}">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="registerPassword">رمز عبور</label>
+                        <input type="password" id="registerPassword" name="registerPassword" 
+                               placeholder="******" required minlength="6">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="registerConfirmPassword">تکرار رمز عبور</label>
+                        <input type="password" id="registerConfirmPassword" name="registerConfirmPassword" 
+                               placeholder="******" required>
+                    </div>
+                    
+                    <button type="submit" class="btn-submit">ثبت نام</button>
+                </form>
+                
+                <div class="links">
+                    <a href="#" id="showLoginFromRegister">← بازگشت به صفحه ورود</a>
+                </div>
+            </div>
+            
+            <!-- ==================== بخش فراموشی رمز (بازنشانی) ==================== -->
+            <div id="resetSection" class="step-container step-hidden">
+                <!-- مرحله 1: درخواست کد تایید -->
+                <div id="resetStep1" class="reset-step">
+                    <form id="forgotForm">
+                        <div class="form-group">
+                            <label for="resetMobile">شماره موبایل</label>
+                            <input type="tel" id="resetMobile" name="resetMobile" 
+                                   placeholder="09123456789" required pattern="09[0-9]{9}">
+                        </div>
+                        
+                        <button type="submit" class="btn-submit" id="sendCodeBtn">دریافت کد تایید</button>
+                    </form>
+                    
+                    <div class="back-to-login">
+                        <a href="#" id="showLoginFromReset">← بازگشت به صفحه ورود</a>
+                    </div>
+                </div>
+                
+                <!-- مرحله 2: نمایش کد و تایید -->
+                <div id="resetStep2" class="reset-step step-hidden">
+                    <div class="verification-code-wrapper">
+                        <p style="margin-bottom: 10px;">✅ کد تایید برای شماره زیر ارسال شد:</p>
+                        <strong id="mobileDisplay" style="direction: ltr; display: inline-block;"></strong>
+                        <div id="verificationCodeDiv" class="verification-code"></div>
+                        <div class="info-message">
+                            ℹ️ لطفاً کد بالا را به شماره +989123127516 پیامک کنید
+                        </div>
+                    </div>
+                    
+                    <button type="button" class="btn-submit" id="continueToResetBtn" style="background-color: #28a745;">
+                        ادامه برای تنظیم رمز جدید
+                    </button>
+                    
+                    <div class="resend-code">
+                        <button type="button" id="resendCodeBtn">↻ ارسال مجدد کد</button>
+                        <div id="timerText" class="timer-text"></div>
+                    </div>
+                    
+                    <div class="back-to-login">
+                        <a href="#" id="backToResetStep1">← مرحله قبل</a>
+                    </div>
+                </div>
+                
+                <!-- مرحله 3: تنظیم رمز جدید -->
+                <div id="resetStep3" class="reset-step step-hidden">
+                    <form id="resetForm">
+                        <div class="form-group">
+                            <label for="newPassword">رمز عبور جدید</label>
+                            <input type="password" id="newPassword" name="newPassword" 
+                                   placeholder="******" required minlength="6">
+                            <div class="password-requirements">
+                                • حداقل ۶ کاراکتر
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="confirmPassword">تکرار رمز عبور جدید</label>
+                            <input type="password" id="confirmPassword" name="confirmPassword" 
+                                   placeholder="******" required minlength="6">
+                        </div>
+                        
+                        <button type="submit" class="btn-submit" id="resetPasswordBtn">تغییر رمز عبور</button>
+                    </form>
+                    
+                    <div class="back-to-login">
+                        <a href="#" id="backToResetStep2">← مرحله قبل</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="message" class="message" style="display: none;"></div>
+        </div>
+    </div>
+    
+    <script>
+        // ==================== متغیرهای عمومی ====================
+        const urlParams = new URLSearchParams(window.location.search);
+        const returnUrl = urlParams.get('returnUrl') || '/';
+        const appId = urlParams.get('appId') || '';
+        
+        if (returnUrl) {
+            localStorage.setItem('sso_return_url', returnUrl);
+        }
+        
+        // متغیرهای مربوط به reset
+        let currentMobile = '';
+        let currentCode = '';
+        let resendTimer = null;
+        let timeLeft = 0;
+        
+        // المان‌های DOM
+        const loginSection = document.getElementById('loginSection');
+        const registerSection = document.getElementById('registerSection');
+        const resetSection = document.getElementById('resetSection');
+        const messageDiv = document.getElementById('message');
+        const pageTitle = document.getElementById('pageTitle');
+        
+        const resetStep1 = document.getElementById('resetStep1');
+        const resetStep2 = document.getElementById('resetStep2');
+        const resetStep3 = document.getElementById('resetStep3');
+        
+        // ==================== توابع کمکی ====================
+        function showMessage(text, isError = true, isSuccess = false) {
+            messageDiv.style.display = 'block';
+            messageDiv.textContent = text;
+            
+            if (isError) {
+                messageDiv.className = 'message error';
+            } else if (isSuccess) {
+                messageDiv.className = 'message success';
+            } else {
+                messageDiv.className = 'message';
+            }
+            
+            messageDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        function hideMessage() {
+            messageDiv.style.display = 'none';
+            messageDiv.textContent = '';
+        }
+        
+        // نمایش بخش مورد نظر
+        function showSection(section) {
+            loginSection.classList.add('step-hidden');
+            registerSection.classList.add('step-hidden');
+            resetSection.classList.add('step-hidden');
+            
+            if (section === 'login') {
+                loginSection.classList.remove('step-hidden');
+                pageTitle.textContent = 'ورود به حساب کاربری';
+                hideMessage();
+                // رفرش کپچا
+                refreshCaptchaImage();
+                // پاک کردن فیلدها
+                document.getElementById('loginMobile').value = '';
+                document.getElementById('loginPassword').value = '';
+                document.getElementById('captchaCode').value = '';
+            } else if (section === 'register') {
+                registerSection.classList.remove('step-hidden');
+                pageTitle.textContent = 'ثبت نام کاربر جدید';
+                hideMessage();
+                // پاک کردن فیلدها
+                document.getElementById('fullName').value = '';
+                document.getElementById('registerMobile').value = '';
+                document.getElementById('registerPassword').value = '';
+                document.getElementById('registerConfirmPassword').value = '';
+            } else if (section === 'reset') {
+                resetSection.classList.remove('step-hidden');
+                pageTitle.textContent = 'بازنشانی رمز عبور';
+                hideMessage();
+                showResetStep(1);
+                // پاک کردن فیلدها
+                document.getElementById('resetMobile').value = '';
+            }
+        }
+        
+        // نمایش مرحله در بخش reset
+        function showResetStep(step) {
+            resetStep1.classList.add('step-hidden');
+            resetStep2.classList.add('step-hidden');
+            resetStep3.classList.add('step-hidden');
+            
+            if (step === 1) {
+                resetStep1.classList.remove('step-hidden');
+            } else if (step === 2) {
+                resetStep2.classList.remove('step-hidden');
+            } else if (step === 3) {
+                resetStep3.classList.remove('step-hidden');
+            }
+        }
+        
+        function stopResendTimer() {
+            if (resendTimer) {
+                clearInterval(resendTimer);
+                resendTimer = null;
+            }
+        }
+        
+        function startResendTimer(seconds) {
+            timeLeft = seconds;
+            const timerTextEl = document.getElementById('timerText');
+            const resendBtn = document.getElementById('resendCodeBtn');
+            
+            resendBtn.disabled = true;
+            resendBtn.style.opacity = '0.6';
+            resendBtn.style.cursor = 'not-allowed';
+            
+            timerTextEl.textContent = `ارسال مجدد کد تا ${timeLeft} ثانیه دیگر`;
+            
+            resendTimer = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    stopResendTimer();
+                    timerTextEl.textContent = '';
+                    resendBtn.disabled = false;
+                    resendBtn.style.opacity = '1';
+                    resendBtn.style.cursor = 'pointer';
+                } else {
+                    timerTextEl.textContent = `ارسال مجدد کد تا ${timeLeft} ثانیه دیگر`;
+                }
+            }, 1000);
+        }
+        
+        function refreshCaptchaImage() {
+            const img = document.getElementById('captchaImg');
+            if (img) {
+                img.src = '/api/auth/captcha?_=' + new Date().getTime();
+            }
+        }
+        
+        // ==================== توابع API ====================
+        
+ // لاگین با تایم‌اوت و مدیریت بهتر خطاها
+async function handleLogin(mobileNumber, password, rememberMe, captchaCode) {
+    const submitBtn = document.querySelector('#loginForm .btn-submit');
+    const originalBtnText = submitBtn.innerHTML;
+    const messageDiv = document.getElementById('message');
+    
+    // غیرفعال کردن دکمه
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span>🔄 در حال ورود...</span>';
+    
+    // پاک کردن پیام قبلی
+    messageDiv.style.display = 'none';
+    
+    // ایجاد timeoutPromise که بعد از 15 ثانیه reject می‌شه
+    const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('TIMEOUT')), 15000);
+    });
+    
+    // درخواست اصلی
+    const fetchPromise = fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Captcha-Code': captchaCode
+        },
+        body: JSON.stringify({
+            mobileNumber: mobileNumber,
+            password: password,
+            rememberMe: rememberMe,
+            returnUrl: returnUrl
+        })
+    });
+    
+    try {
+        // مسابقه بین timeout و fetch
+        const response = await Promise.race([fetchPromise, timeoutPromise]);
+        
+        // اگه اینجا رسیدیم یعنی fetch زودتر از timeout جواب داده
+        // اما باید چک کنیم که response واقعاً یک Response object هست یا timeout اومده
+        if (!response || response === undefined) {
+            throw new Error('NO_RESPONSE');
+        }
+        
+        // حالا منتظر JSON بمان (اینم می‌تونه timeout بخوره ولی کمتر اتفاق می‌افته)
+        const jsonPromise = response.json();
+        const jsonTimeout = new Promise((_, reject) => {
+            setTimeout(() => reject(new Error('JSON_TIMEOUT')), 5000);
+        });
+        
+        const data = await Promise.race([jsonPromise, jsonTimeout]);
+        
+        // بررسی status
+        if (!response.ok) {
+            throw new Error(data.message || data.error || `خطای ${response.status}`);
+        }
+        
+        if (data.success) {
+            messageDiv.className = 'message success';
+            messageDiv.style.display = 'block';
+            messageDiv.textContent = data.message || 'ورود موفقیت‌آمیز';
+            
+            setTimeout(() => {
+                if (data.returnUrl && data.returnUrl !== '/') {
+                    window.location.href = data.returnUrl;
+                } else {
+                    window.location.href = '/';
+                }
+            }, 1000);
+        } else {
+            throw new Error(data.message || 'خطا در ورود به سیستم');
+        }
+        
+    } catch (error) {
+        console.error('Login error:', error);
+        
+        messageDiv.className = 'message error';
+        messageDiv.style.display = 'block';
+        
+        // پیام مناسب بر اساس نوع خطا
+        if (error.message === 'TIMEOUT') {
+            messageDiv.textContent = '❌ زمان درخواست به پایان رسید. سرور پاسخ نمی‌دهد. لطفاً چند دقیقه دیگر تلاش کنید.';
+        } else if (error.message === 'JSON_TIMEOUT') {
+            messageDiv.textContent = '❌ سرور پاسخ نامعتبر ارسال کرد. لطفاً دوباره تلاش کنید.';
+        } else if (error.message.includes('Failed to fetch')) {
+            messageDiv.textContent = '❌ اتصال به سرور برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کنید.';
+        } else {
+            messageDiv.textContent = error.message || 'خطا در ورود به سیستم';
+        }
+        
+        // رفرش کپچا
+        refreshCaptchaImage();
+        document.getElementById('captchaCode').value = '';
+        
+    } finally {
+        // بازیابی دکمه
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+    }
+}
+     // ثبت نام
+        async function handleRegister(fullName, mobileNumber, password, confirmPassword) {
+            if (password !== confirmPassword) {
+                showMessage('رمز عبور و تکرار آن مطابقت ندارند', true, false);
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        fullName: fullName,
+                        mobileNumber: mobileNumber,
+                        password: password,
+                        confirmPassword: confirmPassword,
+                        returnUrl: returnUrl
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    showMessage(data.message, false, true);
+                    setTimeout(() => {
+                        showSection('login');
+                    }, 1500);
+                } else {
+                    showMessage(data.message || 'خطا در ثبت نام', true, false);
+                }
+            } catch (error) {
+                showMessage('خطا در ارتباط با سرور', true, false);
+            }
+        }
+        
+        // درخواست کد فراموشی
+        async function requestForgotCode(mobileNumber) {
+            hideMessage();
+            const sendBtn = document.getElementById('sendCodeBtn');
+            const originalBtnText = sendBtn.textContent;
+            
+            try {
+                sendBtn.disabled = true;
+                sendBtn.textContent = 'در حال ارسال...';
+                
+                const response = await fetch("/api/auth/forgot-password", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ mobileNumber: mobileNumber })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentMobile = mobileNumber;
+                    currentCode = data.code;
+                    
+                    document.getElementById('mobileDisplay').textContent = currentMobile;
+                    document.getElementById('verificationCodeDiv').innerHTML = data.code;
+                    
+                    showResetStep(2);
+                    showMessage('کد تایید با موفقیت ارسال شد', false, true);
+                    
+                    stopResendTimer();
+                    startResendTimer(60);
+                } else {
+                    let errorMsg = typeof data === 'string' ? data : (data.message || data.error || 'خطا در ارسال کد');
+                    showMessage(errorMsg, true, false);
+                }
+            } catch (error) {
+                showMessage('خطا در ارتباط با سرور. لطفاً مجدداً تلاش کنید.', true, false);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = originalBtnText;
+            }
+        }
+        
+        // ارسال مجدد کد
+        async function resendCode() {
+            if (!currentMobile) {
+                showMessage('اطلاعات شماره موبایل یافت نشد. لطفاً از مرحله اول مجدد تلاش کنید.', true, false);
+                showResetStep(1);
+                return;
+            }
+            
+            hideMessage();
+            const resendBtn = document.getElementById('resendCodeBtn');
+            const originalText = resendBtn.textContent;
+            
+            try {
+                resendBtn.disabled = true;
+                resendBtn.textContent = 'در حال ارسال...';
+                
+                const response = await fetch("/api/auth/forgot-password", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ mobileNumber: currentMobile })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentCode = data.code;
+                    document.getElementById('verificationCodeDiv').innerHTML = data.code;
+                    showMessage('کد تایید مجدداً ارسال شد', false, true);
+                    
+                    stopResendTimer();
+                    startResendTimer(60);
+                } else {
+                    let errorMsg = typeof data === 'string' ? data : (data.message || data.error || 'خطا در ارسال مجدد کد');
+                    showMessage(errorMsg, true, false);
+                }
+            } catch (error) {
+                showMessage('خطا در ارتباط با سرور', true, false);
+            } finally {
+                resendBtn.disabled = false;
+                resendBtn.textContent = originalText;
+            }
+        }
+        
+        // بازنشانی رمز
+        async function resetPassword(newPassword, confirmPassword) {
+            if (newPassword !== confirmPassword) {
+                showMessage('رمز عبور و تکرار آن مطابقت ندارند', true, false);
+                return false;
+            }
+            
+            if (newPassword.length < 6) {
+                showMessage('رمز عبور باید حداقل ۶ کاراکتر باشد', true, false);
+                return false;
+            }
+            
+            hideMessage();
+            const resetBtn = document.getElementById('resetPasswordBtn');
+            const originalText = resetBtn.textContent;
+            
+            try {
+                resetBtn.disabled = true;
+                resetBtn.textContent = 'در حال تغییر رمز...';
+                
+                const response = await fetch("/api/auth/reset-password", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        mobileNumber: currentMobile,
+                        newPassword: newPassword
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('✅ رمز عبور با موفقیت تغییر کرد.', false, true);
+                    
+                    currentMobile = '';
+                    currentCode = '';
+                    stopResendTimer();
+                    
+                    setTimeout(() => {
+                        showSection('login');
+                    }, 2000);
+                    return true;
+                } else {
+                    let errorMsg = typeof data === 'string' ? data : (data.message || data.error || 'خطا در تغییر رمز عبور');
+                    showMessage(errorMsg, true, false);
+                    return false;
+                }
+            } catch (error) {
+                showMessage('خطا در ارتباط با سرور', true, false);
+                return false;
+            } finally {
+                resetBtn.disabled = false;
+                resetBtn.textContent = originalText;
+            }
+        }
+        
+        // ==================== Event Listeners ====================
+        
+        // جابجایی بین بخش‌ها
+        document.getElementById('showRegisterLink').addEventListener('click', (e) => {
+            e.preventDefault();
+            showSection('register');
+        });
+        
+        document.getElementById('showForgotLink').addEventListener('click', (e) => {
+            e.preventDefault();
+            showSection('reset');
+        });
+        
+        document.getElementById('showLoginFromRegister').addEventListener('click', (e) => {
+            e.preventDefault();
+            showSection('login');
+        });
+        
+        document.getElementById('showLoginFromReset').addEventListener('click', (e) => {
+            e.preventDefault();
+            showSection('login');
+        });
+        
+        // رفرش کپچا
+        document.getElementById('refreshCaptcha').addEventListener('click', () => {
+            refreshCaptchaImage();
+        });
+        
+        // فرم لاگین
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const mobileNumber = document.getElementById('loginMobile').value;
+            const password = document.getElementById('loginPassword').value;
+            const rememberMe = document.getElementById('rememberMe').checked;
+            const captchaCode = document.getElementById('captchaCode').value;
+            
+            if (!captchaCode) {
+                showMessage('لطفاً کد امنیتی را وارد کنید', true, false);
+                return;
+            }
+            
+            await handleLogin(mobileNumber, password, rememberMe, captchaCode);
+        });
+        
+        // فرم ثبت نام
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fullName = document.getElementById('fullName').value;
+            const mobileNumber = document.getElementById('registerMobile').value;
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('registerConfirmPassword').value;
+            
+            await handleRegister(fullName, mobileNumber, password, confirmPassword);
+        });
+        
+        // فرم فراموشی (مرحله 1)
+        document.getElementById('forgotForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const mobileValue = document.getElementById('resetMobile').value.trim();
+            
+            const mobilePattern = /^09[0-9]{9}$/;
+            if (!mobilePattern.test(mobileValue)) {
+                showMessage('شماره موبایل باید با 09 شروع شود و ۱۱ رقم باشد', true, false);
+                return;
+            }
+            
+            await requestForgotCode(mobileValue);
+        });
+        
+        // ادامه به مرحله تنظیم رمز
+        document.getElementById('continueToResetBtn').addEventListener('click', () => {
+            if (currentMobile && currentCode) {
+                showResetStep(3);
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+                hideMessage();
+            } else {
+                showMessage('اطلاعات تایید ناقص است. لطفاً مجدد تلاش کنید.', true, false);
+                showResetStep(1);
+            }
+        });
+        
+        // ارسال مجدد کد
+        document.getElementById('resendCodeBtn').addEventListener('click', () => {
+            resendCode();
+        });
+        
+        // بازگشت در مراحل reset
+        document.getElementById('backToResetStep1').addEventListener('click', (e) => {
+            e.preventDefault();
+            stopResendTimer();
+            currentMobile = '';
+            currentCode = '';
+            document.getElementById('resetMobile').value = '';
+            showResetStep(1);
+            hideMessage();
+        });
+        
+        document.getElementById('backToResetStep2').addEventListener('click', (e) => {
+            e.preventDefault();
+            showResetStep(2);
+            hideMessage();
+        });
+        
+        // فرم تنظیم رمز جدید
+        document.getElementById('resetForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            await resetPassword(newPassword, confirmPassword);
+        });
+        
+        // بررسی خودکار احراز هویت قبلی
+        async function checkExistingAuth() {
+            try {
+                const response = await fetch('/api/auth/check');
+                const data = await response.json();
+                
+                if (data.isAuthenticated && returnUrl && returnUrl !== '/') {
+                    window.location.href = returnUrl;
+                }
+            } catch (error) {
+                console.log('کاربر وارد نشده است');
+            }
+        }
+        
+        checkExistingAuth();
+        
+        // شروع با بخش لاگین
+        showSection('login');
+        
+        // پشتیبانی از Enter در فیلدهای reset
+        document.getElementById('resetMobile')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('forgotForm').dispatchEvent(new Event('submit'));
+            }
+        });
+        // تابع کمکی برای fetch با timeout
+async function fetchWithTimeout(url, options, timeout = 15000) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
+    
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        return response;
+    } catch (error) {
+        clearTimeout(timeoutId);
+        throw error;
+    }
+}
+    </script>
+</body>
+</html>
